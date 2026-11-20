@@ -1,10 +1,17 @@
 --!strict
+-- Packages
+-- Modules
 local Sandbox = require("./Sandbox")
+-- Types
+-- Constants
+-- References
 local sandbox = Sandbox()
 local r, state = sandbox.Roblox, sandbox.State
 local QuickPart = sandbox.Load("src")
 local V, CF, Color = r.Vector3, r.CFrame, r.Color3
+-- Global Variables
 local passed = 0
+-- Private Functions
 local function test(name: string, callback: () -> ())
 	callback()
 	passed += 1
@@ -18,6 +25,7 @@ local function create(options: any?): any
 	assert(handle, reason)
 	return handle
 end
+-- Class
 test("package entry exposes shared modules and independent colon-method renderers", function()
 	for _, name in { "Renderer", "CONSTANTS", "Geometry", "Mesh", "Import", "PartSource", "Types" } do
 		assert(QuickPart[name] == sandbox.Load("src/" .. name), `Missing or copied module: {name}`)
@@ -263,6 +271,36 @@ test("1000-part independent and rigid plugin preflight excludes slow fixture set
 		local bench = factory(1000, rigid)
 		assert(bench.UpdatesPerSample == 1)
 		assert(elapsed - beforeSetup > 0.04, "Fixtures must be created before plugin preflight")
+		local weldedModel = nil
+		for _, object in isolated.State.Objects do
+			if object.Name == "WeldedModel" and not object.Destroyed then
+				weldedModel = object
+			end
+		end
+		assert((bench.Functions["Welded root CFrame"] ~= nil) == rigid)
+		assert((weldedModel ~= nil) == rigid, "Only rigid benchmarks should build welded fixtures")
+		local root = if weldedModel then weldedModel.PrimaryPart else nil
+		if weldedModel then
+			assert(root and root.Anchored)
+			local parts, welds = 0, 0
+			for _, object in weldedModel:GetDescendants() do
+				if object:IsA("BasePart") then
+					parts += 1
+					assert(object.Anchored == (object == root), "Only the welded root may be anchored")
+				elseif object:IsA("Weld") then
+					welds += 1
+					assert(object.Part0 == root and object.Part1 == object.Parent and object.Part1 ~= root)
+					local jointFrame = root.CFrame * object.C0
+					local partFrame = object.Part1.CFrame * object.C1
+					near(jointFrame.Position, partFrame.Position)
+					near(jointFrame.XVector, partFrame.XVector)
+					near(jointFrame.YVector, partFrame.YVector)
+				else
+					error(`Unexpected welded fixture object: {object.ClassName}`)
+				end
+			end
+			assert(parts == 1000 and welds == 999, "Welds must be complete before plugin preflight")
+		end
 		local meshCount, objectCount, waitCount =
 			#isolated.State.Meshes, #isolated.State.Objects, isolated.State.WaitCalls
 		for name, callback in bench.Functions do
@@ -278,6 +316,9 @@ test("1000-part independent and rigid plugin preflight excludes slow fixture set
 			assert(elapsed - startCheck <= 0.04, "Setup leaked into the plugin timeout check")
 			assert(#isolated.State.Meshes == meshCount and #isolated.State.Objects == objectCount)
 			assert(isolated.State.WaitCalls == waitCount)
+			if name == "Welded root CFrame" then
+				assert(root.CFrame == CF.new(1, 11, 0) * CF.Angles(0, 0.1, 0) * CF.new(3, 0, 0))
+			end
 			if name == "BasePart CFrame" or name:find("BulkMoveTo", 1, true) then
 				assert(
 					isolated.State.CFrameWrites - frameWrites == 1000,
@@ -300,6 +341,14 @@ test("1000-part independent and rigid plugin preflight excludes slow fixture set
 			end
 		end
 		bench.AfterAll()
+		if weldedModel then
+			assert(weldedModel.Destroyed and root.Destroyed)
+			for _, object in isolated.State.Objects do
+				if object:IsA("Weld") then
+					assert(object.Destroyed, "Cleanup must destroy every benchmark weld")
+				end
+			end
+		end
 		for _, mesh in isolated.State.Meshes do
 			assert(mesh.Destroyed)
 		end

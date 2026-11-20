@@ -133,36 +133,30 @@ Pixel-identical rendering for every Roblox BasePart is not promised: primitive t
 
 ### Recorded results
 
-Studio results supplied on 2026-10-29 using **Benchmarker v7.3.0**. Each sample updates **1,000 parts once**; setup is excluded. All timings below are milliseconds, transcribed from the screenshots' percentile tables. Hardware and Studio build were not provided.
+Recorded on **2026-11-20** in **Studio 0.748.0.7481526, edit mode**, using the repository's `benchmarks/Run.luau`: 20 warmup iterations followed by 100 measured iterations per method, with case order rotated each iteration. Each sample updates **1,000 parts once**. Fixture creation, weld creation, target preparation and cleanup are excluded from timing.
+
+Machine: **AMD Ryzen 9 9950X**, 32 logical processors, Windows x64 build 26300. Nine Studio instances were open during the run. These are single-run CPU submission measurements under those conditions, not whole-frame rendering times. All timings below are milliseconds. The [recorded report](docs/benchmarks/2026-11-20.json) includes unrounded results, environment details and source checksums.
 
 **Independent1000 — individually moving parts**
 
-| Method | P10 (ms) | Median / P50 (ms) | P90 (ms) | QuickPart median speedup |
-| --- | ---: | ---: | ---: | ---: |
-| **QuickPart UpdateMany** | **0.618** | **0.770** | **1.016** | — |
-| BulkMoveTo FireCFrameChanged | 2.000 | 2.389 | 3.547 | 3.10× |
-| BulkMoveTo FireAllEvents | 5.005 | 5.361 | 6.469 | 6.96× |
-| BasePart CFrame | 5.297 | 5.707 | 6.745 | 7.41× |
+| Method | Median / P50 (ms) | P90 (ms) | QuickPart median speedup |
+| --- | ---: | ---: | ---: |
+| **QuickPart UpdateMany** | **2.1492** | **3.1475** | — |
+| BulkMoveTo FireCFrameChanged | 8.2880 | 10.5751 | 3.86× |
+| BasePart CFrame | 13.1555 | 15.9023 | 6.12× |
+| BulkMoveTo FireAllEvents | 13.4477 | 16.0762 | 6.26× |
 
 **RigidModel1000 — moving 1,000 parts as one model**
 
-| Method | P10 (ms) | Median / P50 (ms) | P90 (ms) | QuickPart median speedup |
-| --- | ---: | ---: | ---: | ---: |
-| **QuickPart UpdateModel** | **0.012** | **0.017** | **0.033** | — |
-| BulkMoveTo FireCFrameChanged | 1.993 | 2.500 | 3.973 | 147.06× |
-| BulkMoveTo FireAllEvents | 4.998 | 5.504 | 6.931 | 323.76× |
-| BasePart CFrame | 5.307 | 5.824 | 7.174 | 342.59× |
+| Method | Median / P50 (ms) | P90 (ms) | QuickPart median speedup |
+| --- | ---: | ---: | ---: |
+| **QuickPart UpdateModel** | **0.0612** | **0.1142** | — |
+| Welded root CFrame | 2.2101 | 2.9476 | 36.11× |
+| BulkMoveTo FireCFrameChanged | 8.1603 | 9.8413 | 133.34× |
+| BulkMoveTo FireAllEvents | 13.2827 | 15.6766 | 217.04× |
+| BasePart CFrame | 13.3819 | 16.2887 | 218.66× |
 
-Speedup is the baseline median divided by the QuickPart median, using the displayed rounded values. In these runs, QuickPart took **0.770 ms** for independent movement and **0.017 ms** for rigid model movement, versus **2.389 ms** and **2.500 ms** for the fastest baseline, BulkMoveTo FireCFrameChanged. These are CPU submission timings for these workloads, not whole-frame rendering times.
-
-<details>
-<summary>Original benchmark screenshots</summary>
-
-![Independent1000 benchmark results](docs/benchmarks/independent1000.png)
-
-![RigidModel1000 benchmark results](docs/benchmarks/rigid-model1000.png)
-
-</details>
+Speedup is the baseline median divided by the QuickPart median, using the unrounded recorded values. QuickPart was **3.86×** faster than the fastest independent baseline, BulkMoveTo FireCFrameChanged, and **36.11×** faster than the fastest rigid-model baseline, Welded root CFrame. The welded model contains 1,000 parts and 999 `Weld` instances, with only its root anchored; each timed update assigns just the root's `CFrame`.
 
 ### Running the benchmarks
 
@@ -175,6 +169,8 @@ The supplied `Benchmarker (1).rbxm` was deserialized with Lune and its Runner/Te
 - `LibraryFoliage.bench`: those same MeshParts moving through individual handles and UpdateMany.
 
 Both library benchmarks use one full population update per sample and import real mesh geometry before timing. Asset permission or budget failures abort setup and clean up; they are not reported as performance results. Run them once the mesh assets can be edited by the current experience/user.
+
+The rigid model benchmarks (`RigidModel1000.bench` and `LibraryWoodland.bench`) also include **Welded root CFrame**. This case uses the same number of parts in a separate model, with the first part anchored as the root and every other part unanchored and connected directly to it by a `Weld`. All welds and their offsets are created during fixture setup, outside timing. Each measured update only sets the root's `CFrame` to a precomputed target, moving the welded model as a whole.
 
 Each compares direct `BasePart.CFrame`, `Workspace:BulkMoveTo(..., FireAllEvents)`, `Workspace:BulkMoveTo(..., FireCFrameChanged)` and QuickPart. Each case owns separate live Workspace fixtures, alternates targets on every invocation, and uses the same update count across all cases: eight updates per sample for 100 parts, one update per sample for 1,000 parts. This bounds repeated work under the plugin's preflight timeout without reducing the population. Target arrays are prepared outside timing; QuickPart's handle assignments and commit cost are included. Setup happens while the benchmark ModuleScript is required. The plugin starts its 40 ms preflight timer **before ParameterGenerator** and runs its yield checks **before BeforeAll**, so ParameterGenerator must do no fixture creation. AfterAll cleans up successful runs. The plugin skips AfterAll on cancellation/error: if that happens, remove `QuickPartBenchmark_*` and the matching QuickPart roots, or reopen the place before rerunning.
 

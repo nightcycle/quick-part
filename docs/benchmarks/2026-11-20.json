@@ -1,0 +1,122 @@
+{
+  "RecordedDate": "2026-11-20",
+  "TimeZone": "America/Chicago",
+  "Sources": [
+    {
+      "Path": "benchmarks/Factory.luau",
+      "SHA256": "b7e99f95b77c533d6072632c6841e02f64d1a7423a8fc136999e141c4b77065a"
+    },
+    {
+      "Path": "benchmarks/Run.luau",
+      "SHA256": "ff85b211b61fc219973783ac03f474ad558b1fcbe3bbd3273ae0507adea0824d"
+    },
+    {
+      "Path": "src/CONSTANTS.luau",
+      "SHA256": "4a78f2d10c0e50a8376a088a6457a296fcd28fe36fdc73ededd4b47644883439"
+    },
+    {
+      "Path": "src/Geometry.luau",
+      "SHA256": "631d3d495eca20e25aebb7e15ffe27ca3c36f23d177b4738915b22aaa7831f64"
+    },
+    {
+      "Path": "src/Import.luau",
+      "SHA256": "aca231ffa76543bb79a2b6cd605652064a8b671381b601989c840a6ffd37d707"
+    },
+    {
+      "Path": "src/init.luau",
+      "SHA256": "93d96d346502af42ac07be49bc96097882d433c6dfe6e6f113c0bf92baa52cc4"
+    },
+    {
+      "Path": "src/Mesh.luau",
+      "SHA256": "e23cfe08df33a853385ae8eb13fa4efdb73455a1bcef92b1a80f8d73183cf20d"
+    },
+    {
+      "Path": "src/PartSource.luau",
+      "SHA256": "63e8ed0a5602545fe385a01a8b7d218997146e7c63c056834ebf0fc9d8d51c44"
+    },
+    {
+      "Path": "src/Renderer.luau",
+      "SHA256": "74c84ed623a28ed7deb3dabb1873207eb6cafc1d4c474209c34b64a69ca0b705"
+    },
+    {
+      "Path": "src/Types.luau",
+      "SHA256": "92466739e4eb7f7330d840d5ca88025af94ea98e8176fbd4ede1684f363ceaca"
+    }
+  ],
+  "Machine": {
+    "Processor": "AMD Ryzen 9 9950X 16-Core Processor",
+    "LogicalProcessors": 32,
+    "OSVersion": "Microsoft Windows NT 10.0.26300.0",
+    "Architecture": "X64"
+  },
+  "OpenStudioInstances": 9,
+  "RunsPerWorkload": 1,
+  "StudioVersion": "0.748.0.7481526",
+  "CleanupVerified": true,
+  "MeasuredIterations": 100,
+  "SetupExcluded": true,
+  "WeldCreationExcluded": true,
+  "Independent1000": {
+    "Rigid": false,
+    "Count": 1000,
+    "FasterThanAll": true,
+    "Results": [
+      {
+        "P90Microseconds": 15902.300016023219,
+        "Name": "BasePart CFrame",
+        "MedianMicroseconds": 13155.499997083098
+      },
+      {
+        "P90Microseconds": 16076.200001407415,
+        "Name": "BulkMoveTo FireAllEvents",
+        "MedianMicroseconds": 13447.700010146946
+      },
+      {
+        "P90Microseconds": 10575.099993729964,
+        "Name": "BulkMoveTo FireCFrameChanged",
+        "MedianMicroseconds": 8287.99998271279
+      },
+      {
+        "P90Microseconds": 3147.5000141654164,
+        "Name": "QuickPart UpdateMany",
+        "MedianMicroseconds": 2149.199979612604
+      }
+    ]
+  },
+  "Runner": "benchmarks/Run.luau",
+  "RigidModel1000": {
+    "Rigid": true,
+    "Count": 1000,
+    "FasterThanAll": true,
+    "Results": [
+      {
+        "P90Microseconds": 16288.69998967275,
+        "Name": "BasePart CFrame",
+        "MedianMicroseconds": 13381.9000038784
+      },
+      {
+        "P90Microseconds": 15676.600014558062,
+        "Name": "BulkMoveTo FireAllEvents",
+        "MedianMicroseconds": 13282.70000522025
+      },
+      {
+        "P90Microseconds": 9841.299994150177,
+        "Name": "BulkMoveTo FireCFrameChanged",
+        "MedianMicroseconds": 8160.2999998722225
+      },
+      {
+        "P90Microseconds": 114.19999646022916,
+        "Name": "QuickPart UpdateModel",
+        "MedianMicroseconds": 61.20000034570694
+      },
+      {
+        "P90Microseconds": 2947.599976323545,
+        "Name": "Welded root CFrame",
+        "MedianMicroseconds": 2210.0999776739627
+      }
+    ]
+  },
+  "UpdatesPerSample": 1,
+  "WarmupIterations": 20,
+  "Mode": "Edit"
+}

@@ -1,12 +1,18 @@
 --!strict
 --!native
-local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local QuickPart = require(ReplicatedStorage.Packages.QuickPart)
+-- Packages
+local QuickPart = require(game:GetService("ReplicatedStorage").Packages.QuickPart)
+-- Modules
+-- Types
 type PartHandle = QuickPart.PartHandle
 type Renderer = QuickPart.Renderer
 type ModelHandle = QuickPart.ModelHandle
 type Profiler = { Begin: (string) -> (), End: () -> () }
-
+-- Constants
+-- References
+-- Global Variables
+-- Private Functions
+-- Class
 return function(count: number, rigid: boolean, template: Model?)
 	assert(count >= 1 and count % 1 == 0, "Benchmark count must be a positive integer")
 	local templateParts: { BasePart } = {}
@@ -24,9 +30,10 @@ return function(count: number, rigid: boolean, template: Model?)
 	local folder: Folder? = nil
 	local handles: { PartHandle } = {}
 	local modelHandle: ModelHandle? = nil
+	local weldedRoot: BasePart? = nil
 	local groups: { { BasePart } } = { {}, {}, {} }
 	local targets: { { CFrame } } = { {}, {} }
-	local phases = { 1, 1, 1, 1 }
+	local phases = { 1, 1, 1, 1, 1 }
 	local pivots = { CFrame.new(0, 10, 0), CFrame.new(1, 11, 0) * CFrame.Angles(0, 0.1, 0) }
 	-- Bound repeated work to roughly 1000 part updates per sample. Every case
 	-- uses the same repeat count, including the constant-cost rigid-model path.
@@ -42,8 +49,10 @@ return function(count: number, rigid: boolean, template: Model?)
 		end
 		table.clear(handles)
 		modelHandle = nil
+		weldedRoot = nil
 		groups = { {}, {}, {} }
 		targets = { {}, {} }
+		phases = { 1, 1, 1, 1, 1 }
 	end
 	local function prepare()
 		if renderer then
@@ -60,6 +69,11 @@ return function(count: number, rigid: boolean, template: Model?)
 			local source = Instance.new("Model")
 			source.Name = "Source"
 			source.Parent = container
+			local weldedModel = if rigid then Instance.new("Model") else nil
+			if weldedModel then
+				weldedModel.Name = "WeldedModel"
+				weldedModel.Parent = container
+			end
 			local options: { QuickPart.PartOptions } = {}
 			for index = 1, count do
 				local original = templateParts[index]
@@ -71,16 +85,39 @@ return function(count: number, rigid: boolean, template: Model?)
 				end
 				options[index] =
 					{ Size = Vector3.one, CFrame = targets[1][index], Color = Color3.fromRGB(70, 170, 240) }
-				for group = 1, 3 do
+				for group = 1, (if rigid then 4 else 3) do
 					local part: BasePart = if original then original:Clone() else Instance.new("Part")
-					part.Anchored = true
+					part.Anchored = group ~= 4 or index == 1
 					part.CanCollide, part.CanTouch, part.CanQuery = false, false, false
 					if not original then
 						part.Size = Vector3.one
 					end
 					part.CFrame = targets[1][index]
-					part.Parent = if group == 1 then source else container
-					table.insert(groups[group], part)
+					if group == 4 then
+						assert(weldedModel)
+						-- Replace any template joints with one Weld to the anchored root.
+						for _, object in part:GetDescendants() do
+							if object:IsA("JointInstance") or object:IsA("WeldConstraint") then
+								object:Destroy()
+							end
+						end
+						part.Parent = weldedModel
+						local root = weldedRoot
+						if root then
+							local weld = Instance.new("Weld")
+							weld.Part0 = root
+							weld.Part1 = part
+							weld.C0 = root.CFrame:ToObjectSpace(part.CFrame)
+							weld.C1 = CFrame.identity
+							weld.Parent = part
+						else
+							weldedRoot = part
+							weldedModel.PrimaryPart = part
+						end
+					else
+						part.Parent = if group == 1 then source else container
+						table.insert(groups[group], part)
+					end
 				end
 				if index % 256 == 0 then
 					task.wait()
@@ -135,6 +172,15 @@ return function(count: number, rigid: boolean, template: Model?)
 			end
 		end,
 	}
+	if rigid then
+		functions["Welded root CFrame"] = function(_profiler: Profiler)
+			local root = weldedRoot
+			assert(root)
+			for _ = 1, repeats do
+				root.CFrame = targets[advance(5)][1]
+			end
+		end
+	end
 	functions[if rigid then "QuickPart UpdateModel" else "QuickPart UpdateMany"] = function(_profiler: Profiler)
 		local active = renderer
 		assert(active)
